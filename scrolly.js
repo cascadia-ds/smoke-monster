@@ -4,11 +4,12 @@
  * day-cells reflow through every chart of the story as the reader scrolls.
  *
  *   step 0  full calendar — the clean era pulses
- *   step 1  camera zoom onto the 2012 Pole Creek stripe
- *   step 2  unhealthy fire-season cells detach and stack into yearly bars
- *   step 3  bars collapse to each year's worst reading, tracing the peak line
- *   step 4  cells re-sort by day-of-year, drawing the five era curves
- *   step 5  cells return home; the stat tiles land as a closing summary
+ *   step 1  camera crops to the May–Oct half of every year (the smoke season)
+ *   step 2  camera zoom onto the 2012 Pole Creek stripe
+ *   step 3  unhealthy fire-season cells detach and stack into yearly bars
+ *   step 4  bars collapse to each year's worst reading, tracing the peak line
+ *   step 5  cells re-sort by day-of-year, drawing the five era curves
+ *   step 6  cells return home; the stat tiles land as a closing summary
  *
  * Every transition tweens per-cell targets produced by the pure layout
  * modules (CalendarLayout + StoryLayouts) — cells move, they never fade-swap.
@@ -28,7 +29,8 @@
 (() => {
 const REDUCE = matchMedia("(prefers-reduced-motion: reduce)");
 const MIN_WIDTH = 700;
-const N_STEPS = 6;
+const N_STEPS = 7;
+const WIN_D0 = 121, WIN_D1 = 304; // season-window crop: May 1 – Oct 31 (non-leap doys, like MONTH_DOY)
 const STAG = 0.3;             // share of each transition spent on per-cell stagger
 const PULSE_MS = 2400;        // clean-era pulse period
 
@@ -81,11 +83,27 @@ const N = CELLS.length;
   }
   if (missing) console.error(`[selftest] scrolly: ${missing} worst-day cells not found`);
 }
+// step-1 narration fact-check: the May–Oct window claims are hardcoded in
+// STEPS below — flag them the day a data refresh makes them stale
+{
+  const month = c => new Date(c.year, 0, c.doy).getMonth(); // 0-based
+  const un = CELLS.filter(c => c.aqi > 100);
+  const win = un.filter(c => month(c) >= 4 && month(c) <= 9).length;
+  const augSep = un.filter(c => month(c) === 7 || month(c) === 8).length;
+  const mayYears = new Set(un.filter(c => month(c) === 4).map(c => c.year));
+  const preMay = [...mayYears].filter(y => y < 2017).length;
+  const ok = un.length === 183 && win === 163 && augSep === 121 && preMay === 0 && mayYears.size === 8;
+  console[ok ? "log" : "error"](`[selftest] season-window narration ${ok
+    ? `facts hold: ${win}/${un.length} unhealthy days in May–Oct, May smoke only since 2017`
+    : `STALE: ${win}/${un.length} in window, ${mayYears.size} May years (${preMay} before 2017) — update STEPS[1]`}`);
+}
 
 // ---------- narration ----------
 const STEPS = [
   { title: "Four decades of days, one grid",
     body: "Each row is a year, each cell one monitored day in Deschutes County — the hotter the color, the worse the air. For the first twenty-five years, fire season after fire season goes by pale: from 1983 through 2007, not a single unhealthy smoke day." },
+  { title: "The smoke has a season",
+    body: "Crop the calendar to May through October and almost nothing is lost: 163 of the record's 183 unhealthy days — nine in ten — fall in this half of the year, and August and September alone hold two-thirds of the full record. The season is also stretching backward: before 2017 there is no unhealthy May day at all; eight of the last ten years have at least one." },
   { title: "Then: September 2012",
     body: "The Pole Creek Fire burned for three weeks southwest of Sisters, and the calendar picks up a stripe it never had before. On September 18 the daily index reached 988 — the record's first reading beyond the official chart, nearly double its 500-point ceiling." },
   { title: "The smoke days stack up",
@@ -162,7 +180,15 @@ function rebuildCaches() {
     return { x: cal.ml - 4, y: y0, w: cal.plotW + 8, h: y1 - y0 };
   })();
 
-  // -- zoom (stage 1): focus on Aug–Oct of the 2012 row --
+  // -- season window (stage 1): the May–Oct half of every year --
+  const crop = geo.crop = StoryLayouts.seasonWindow({ cal, d0: WIN_D0, d1: WIN_D1 });
+  geo.mayBand = (() => { // May smoke is new — box the May column, 2017 to now
+    const y0 = cal.cellXY(2017, 1).y + geo.calYOff - 3;
+    const y1 = cal.cellXY(YEARS_MAX, 1).y + geo.calYOff + cal.cellH + 3;
+    return { x: crop.sx(WIN_D0) - 3, y: y0, w: crop.sx(152) - crop.sx(WIN_D0), h: y1 - y0 };
+  })();
+
+  // -- zoom (stage 2): focus on Aug–Oct of the 2012 row --
   const D0 = 240, D1 = 291; // Aug 27 – Oct 17
   const sHoriz = W * 0.86 / ((D1 - D0) * cal.dayW);
   const sVert = (H / 7.5) / cal.rowH;
@@ -178,7 +204,7 @@ function rebuildCaches() {
     return { x: x0, y: y0, w: x1 - x0, h: cal.rowH * zs + 6 };
   })();
 
-  // -- bars (stage 2), line (stage 3), season (stage 4) --
+  // -- bars (stage 3), line (stage 4), season (stage 5) --
   const bar = geo.bar = StoryLayouts.barStack({ W, H, nYears: N_YEARS });
   const maxPeak = Math.max(...ANNUAL.map(a => a.max));
   const line = geo.line = StoryLayouts.peakLine({ W, H, nYears: N_YEARS, maxVal: maxPeak });
@@ -186,7 +212,7 @@ function rebuildCaches() {
   const sea = geo.sea = StoryLayouts.seasonal({ W, H });
 
   const stages = S.stages = Array.from({ length: N_STEPS }, makeStage);
-  const [CAL, ZOOM, BARS, LINE, SEA, HOME] = stages;
+  const [CAL, WIN, ZOOM, BARS, LINE, SEA, HOME] = stages;
   const DOT = 9;
   for (let i = 0; i < N; i++) {
     const c = CELLS[i];
@@ -194,6 +220,10 @@ function rebuildCaches() {
     const p0 = cal.cellXY(c.year, c.doy);
     const x0 = p0.x, y0 = p0.y + geo.calYOff;
     setCell(CAL, i, x0, y0, cal.cellW, cal.cellH, 255, heat);
+    // season window: rows stay put, days stretch onto the May–Oct span;
+    // off-season days slide off-frame and fade out
+    const inWin = c.doy >= WIN_D0 && c.doy <= WIN_D1;
+    setCell(WIN, i, crop.sx(c.doy), y0, crop.cellW, cal.cellH, inWin ? 255 : 0, heat);
     // zoom: pure camera transform of the calendar position
     const zw = Math.max(cal.dayW * zs - Math.min(2, cal.dayW * zs * 0.2), 1);
     const zh = Math.max(cal.rowH * zs - Math.min(3, cal.rowH * zs * 0.2), 1);
@@ -222,15 +252,17 @@ function rebuildCaches() {
     setCell(HOME, i, x0, y0, cal.cellW, cal.cellH, 150, heat);
   }
   stages.forEach(finishStage);
-  ZOOM.lab = CAL.lab; ZOOM.rgb = CAL.rgb; // identical colors → skip color lerp
+  WIN.lab = CAL.lab; WIN.rgb = CAL.rgb;   // identical colors → skip color lerp
+  ZOOM.lab = CAL.lab; ZOOM.rgb = CAL.rgb;
 
-  // per-transition stagger delays (0..1 per cell)
+  // per-transition stagger delays (0..1 per cell); the two camera moves
+  // (cal→window, window→zoom) tween as one rigid sheet, so no stagger
   const byYear = new Float32Array(N), byDoy = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     byYear[i] = (CELLS[i].year - YEARS_MIN) / (YEARS_MAX - YEARS_MIN);
     byDoy[i] = CELLS[i].doy / 366;
   }
-  S.delays = [null, byYear, byYear, byDoy, byYear];
+  S.delays = [null, null, byYear, byYear, byDoy, byYear];
 }
 
 // ---------- overlays (axes, labels, annotations per stage) ----------
@@ -283,7 +315,24 @@ const OV = [
       g.globalAlpha = ga;
     },
   },
-  { // 1 · zoom: Pole Creek annotation + visible-row year labels
+  { // 1 · season window: May–Oct across all years, the new May smoke boxed
+    under(g) {},
+    over(g) {
+      const { cal, calYOff, crop, mayBand: b } = S.geo;
+      g.font = "11px system-ui"; g.fillStyle = S.C.muted; g.textAlign = "right";
+      for (let y = YEARS_MIN; y <= YEARS_MAX; y++)
+        if (y % 5 === 0 || y === YEARS_MIN || y === YEARS_MAX)
+          g.fillText(y, cal.ml - 8, cal.cellXY(y, 1).y + calYOff + cal.cellH - 1);
+      g.textAlign = "left";
+      for (let m = 4; m <= 9; m++)
+        g.fillText(MONTHS[m], crop.sx(MONTH_DOY[m]), calYOff + cal.height - 12);
+      g.strokeStyle = S.C.accent; g.lineWidth = 1.5;
+      roundRect(g, b.x, b.y, b.w, b.h, 5); g.stroke();
+      label(g, "smoke now arrives in May — unheard of before 2017", b.x, b.y - 8,
+        { fill: S.C.text, weight: "600" });
+    },
+  },
+  { // 2 · zoom: Pole Creek annotation + visible-row year labels
     under(g) {},
     over(g) {
       const { cal, calYOff, zoom: Z, zoomBracket: b } = S.geo;
@@ -298,7 +347,7 @@ const OV = [
       label(g, "Sep 18: AQI 988 — the record's first day beyond the 500-point index", b.x, b.y - 12, { fill: S.C.text2 });
     },
   },
-  { // 2 · stacked bars: count axis + year axis + top totals
+  { // 3 · stacked bars: count axis + year axis + top totals
     under(g, a) {
       const { bar } = S.geo;
       g.font = "11px system-ui";
@@ -324,7 +373,7 @@ const OV = [
       g.textAlign = "left";
     },
   },
-  { // 3 · peak line: index frame, beyond-zone, progressive path, fire labels
+  { // 4 · peak line: index frame, beyond-zone, progressive path, fire labels
     under(g) {
       const { line } = S.geo;
       const BANDS = [[0,50,25],[50,100,75],[100,150,125],[150,200,175],[200,300,250],[300,500,400]];
@@ -359,8 +408,9 @@ const OV = [
     over(g, a, P) {
       const { line, linePts } = S.geo;
       label(g, "Each year's single worst day", line.ml, line.frameTop - 26, { fill: S.C.text, weight: "650", font: "14px system-ui" });
-      // progressive path: draws left-to-right as the transition completes
-      const f = smooth(clamp01((P - 2.5) / 0.5)) * (linePts.length - 1);
+      // progressive path: draws left-to-right as the bars→line transition
+      // completes (line is stage 4, so its transition spans P 3→4)
+      const f = smooth(clamp01((P - 3.5) / 0.5)) * (linePts.length - 1);
       const nSeg = Math.floor(f);
       if (nSeg > 0) {
         g.strokeStyle = S.C.accent; g.lineWidth = 2; g.lineJoin = g.lineCap = "round";
@@ -387,7 +437,7 @@ const OV = [
       });
     },
   },
-  { // 4 · seasonal curves: AQI axis, month axis, era labels at each peak
+  { // 5 · seasonal curves: AQI axis, month axis, era labels at each peak
     under(g) {
       const { sea } = S.geo;
       g.font = "11px system-ui";
@@ -413,7 +463,7 @@ const OV = [
       });
     },
   },
-  { // 5 · home: the dimmed calendar under the closing stat tiles
+  { // 6 · home: the dimmed calendar under the closing stat tiles
     under(g) {},
     over(g) { const ga = g.globalAlpha; g.globalAlpha = ga * 0.7; calAxes(g); g.globalAlpha = ga; },
   },

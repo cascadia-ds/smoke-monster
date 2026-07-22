@@ -54,6 +54,17 @@ const StoryLayouts = (() => {
     return { ml, mr, mt, mb, plotW, plotH, ymax, sx, sy };
   }
 
+  // ---- camera crop: horizontal-only stretch onto a day-of-year window ----
+  // Rows keep their calendar y; days remap so [d0, d1] fills the plot width.
+  // Out-of-window days extrapolate off-canvas, so tweening into this stage
+  // reads as the camera pushing in on the smoke season.
+  function seasonWindow({ cal, d0, d1 }) {
+    const dayW = cal.plotW / (d1 - d0 + 1);
+    return { d0, d1, dayW,
+      cellW: Math.max(dayW - 1.2, 1.6),
+      sx: doy => cal.ml + (doy - d0) * dayW };
+  }
+
   // ---- camera zoom: uniform scale about a focus point, recentered ----
   // Applying this to every calendar cell gives per-cell zoom targets while
   // keeping the calendar layout itself untouched.
@@ -65,5 +76,5 @@ const StoryLayouts = (() => {
     };
   }
 
-  return { barStack, peakLine, seasonal, zoom };
+  return { barStack, peakLine, seasonal, seasonWindow, zoom };
 })();
