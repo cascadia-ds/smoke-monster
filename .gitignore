@@ -1,0 +1,10 @@
+# AQS/AirNow API credentials
+.env
+
+# raw downloads — reproducible via the download_*.py scripts
+data/
+
+# local artifacts
+*.log
+screenshots/
+__pycache__/

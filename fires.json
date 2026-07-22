@@ -1,0 +1,8 @@
+[
+  { "name": "Pole Creek Fire", "start": "2012-09-09", "end": "2012-10-02" },
+  { "name": "Milli Fire", "start": "2017-08-11", "end": "2017-09-18" },
+  { "name": "2020 Labor Day fires", "start": "2020-09-07", "end": "2020-09-19" },
+  { "name": "Cedar Creek Fire", "start": "2022-09-02", "end": "2022-09-20" },
+  { "name": "2023 fires", "start": "2023-05-24", "end": "2023-05-27" },
+  { "name": "2023 fires", "start": "2023-08-13", "end": "2023-09-02" }
+]

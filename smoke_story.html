@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smoke over Bend — four decades of daily air quality</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --surface-1: #fcfcfb;
+    --page: #f9f9f7;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --surface-1: #1a1a19;
+      --page: #0d0d0d;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --surface-1: #1a1a19;
+    --page: #0d0d0d;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5;
+  }
+  * { box-sizing: border-box; }
+  body.viz-root {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 20px 60px; }
+  header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  h1 { font-size: 26px; font-weight: 650; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { color: var(--text-secondary); margin: 0 0 6px; max-width: 70ch; }
+  .hdr-controls { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin-top: 4px; }
+  .hdr-controls .seg { margin: 0; }
+  .theme-btn {
+    flex: none; padding: 6px 12px; font: inherit; font-size: 13px;
+    color: var(--text-secondary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 8px; cursor: pointer;
+  }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 22px 0; }
+  .tile {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+  }
+  .tile .label { color: var(--text-secondary); font-size: 13px; }
+  .tile .value { font-size: 30px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .note { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+  .tile .strip { position: relative; height: 62px; margin-top: 10px; }
+  .tile .strip .axis { position: absolute; left: 0; right: 0; bottom: 14px; height: 1px; background: var(--baseline); }
+  .tile .strip .tick { position: absolute; bottom: 9px; width: 1px; height: 5px; background: var(--baseline); }
+  .tile .strip .yr { position: absolute; bottom: 0; font-size: 10px; line-height: 1; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .tile .strip .dot {
+    position: absolute; width: 7px; height: 7px; border-radius: 50%;
+    transform: translateX(-50%) scale(0.35); opacity: 0.18;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+  .tile .strip .dot.lit { transform: translateX(-50%) scale(1); opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .tile .strip .dot { transition: none; } }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px 14px; margin: 18px 0;
+  }
+  .card h2 { font-size: 17px; font-weight: 650; margin: 0 0 2px; }
+  .card .take { color: var(--text-secondary); margin: 0 0 14px; max-width: 90ch; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin: 12px 0 2px; color: var(--text-secondary); font-size: 12px; }
+  .legend .chip { display: inline-flex; align-items: center; gap: 6px; }
+  .legend .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .legend .sw.empty { background: transparent; border: 1px solid var(--baseline); }
+  .legend .hl-title { font-weight: 600; }
+  .legend .hl-wrap { position: relative; flex: 0 1 340px; min-width: 240px; padding-bottom: 15px; }
+  .legend .hl-bar { height: 10px; border-radius: 5px; border: 1px solid var(--border); }
+  .legend .hl-ticks { position: absolute; left: 0; right: 0; top: 13px; height: 13px; }
+  .legend .hl-ticks span { position: absolute; transform: translateX(-50%); color: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin: 0 0 12px; }
+  .seg[hidden] { display: none; }
+  .seg button {
+    font: inherit; font-size: 12.5px; padding: 5px 14px; border: 0; cursor: pointer;
+    background: transparent; color: var(--text-secondary);
+  }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button.on { background: var(--series-1); color: #fff; }
+  .mode-note { color: var(--text-muted); font-size: 12px; margin: 8px 0 0; }
+  svg text { font-family: inherit; }
+  .era-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 4px; }
+  .era-name { font-weight: 650; font-size: 15px; }
+  .era-days { color: var(--text-muted); font-size: 12px; }
+  .era-controls { display: flex; align-items: flex-start; gap: 12px; margin-top: 6px; max-width: 560px; }
+  .era-play {
+    flex: none; width: 36px; height: 30px; font: inherit; font-size: 13px; cursor: pointer;
+    color: var(--text-secondary); background: transparent;
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .era-scrub { flex: 1; min-width: 0; }
+  .era-scrub input { display: block; width: 100%; margin: 8px 0 2px; accent-color: var(--series-1); }
+  .era-ticks { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; }
+  #tooltip {
+    position: fixed; pointer-events: none; z-index: 10; display: none;
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.18); padding: 8px 11px; font-size: 12.5px;
+    max-width: 260px;
+  }
+  #tooltip .tt-v { font-weight: 650; font-size: 14px; }
+  #tooltip .tt-l { color: var(--text-secondary); }
+  #tooltip .tt-f { font-weight: 600; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  details { margin: 22px 0; }
+  summary { cursor: pointer; color: var(--text-secondary); font-weight: 600; }
+  table { border-collapse: collapse; margin-top: 10px; font-size: 13px; background: var(--surface-1); }
+  th, td { padding: 5px 12px; border-bottom: 1px solid var(--grid); text-align: right; font-variant-numeric: tabular-nums; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  footer { color: var(--text-muted); font-size: 12.5px; margin-top: 26px; max-width: 100ch; }
+  footer a { color: inherit; }
+  canvas { display: block; }
+
+  /* ---- scrollytelling spine (SOB-301) ---- */
+  /* Built by scrolly.js only when JS runs, motion is allowed, and the
+     viewport is wide enough; otherwise the static cards above remain. */
+  #scrollySec { position: relative; margin: 10px 0 30px; }
+  .scrolly-sticky {
+    position: sticky; top: 0; height: 100vh;
+    display: flex; align-items: flex-start; justify-content: center;
+    pointer-events: none;
+  }
+  .scrolly-sticky canvas { margin-top: 3vh; max-width: 100%; }
+  .scrolly-steps { position: relative; z-index: 2; margin-top: -100vh; pointer-events: none; }
+  .scrolly-step {
+    min-height: 96vh; display: flex; align-items: flex-end; justify-content: center;
+    padding-bottom: 5vh;
+  }
+  .scrolly-step:first-child { min-height: 104vh; }
+  .scrolly-step .step-card {
+    pointer-events: auto;
+    background: color-mix(in srgb, var(--surface-1) 90%, transparent);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 22px 14px; max-width: 600px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.14);
+  }
+  .scrolly-step h2 { font-size: 17px; font-weight: 650; margin: 0 0 6px; }
+  .scrolly-step p { margin: 0; color: var(--text-secondary); max-width: 70ch; }
+  .scrolly-step.step-close .step-card { max-width: 1000px; width: 100%; }
+  .scrolly-step.step-close .kpis { margin: 14px 0 4px; }
+  .scrolly-outro { margin-top: 12px !important; font-size: 13px; color: var(--text-muted) !important; }
+  .scrolly-nav {
+    position: fixed; right: 14px; top: 50%; transform: translateY(-50%);
+    display: flex; flex-direction: column; gap: 10px; z-index: 5;
+    opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  body.scrolly-in-view .scrolly-nav { opacity: 1; pointer-events: auto; }
+  .scrolly-nav button {
+    width: 11px; height: 11px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1px solid var(--text-muted); background: transparent;
+  }
+  .scrolly-nav button.on { background: var(--series-1); border-color: var(--series-1); }
+  body.scrolly-on .fallback-chart { display: none; }
+  body.scrolly-frozen .scrolly-steps, body.scrolly-frozen .scrolly-nav { visibility: hidden; }
+</style>
+</head>
+<body class="viz-root" data-palette="#2a78d6">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Smoke over Bend</h1>
+      <p class="sub">Four decades of daily air quality in Deschutes County, Oregon (1983–2026), told four ways.
+      Every chart is drawn from the same EPA record: one Air Quality Index value per monitored day.</p>
+    </div>
+    <div class="hdr-controls">
+      <div class="seg" id="viewSeg" role="group" aria-label="Story framing">
+        <button data-view="aqi" class="on" aria-pressed="true">AQI view</button>
+        <button data-view="lost" aria-pressed="false">Lost outdoor days</button>
+      </div>
+      <button class="theme-btn" id="themeBtn" aria-label="Toggle color theme">◐ Theme</button>
+    </div>
+  </header>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="card fallback-chart">
+    <h2>1 · Every day on one canvas</h2>
+    <p class="take">Each row is a year, each cell a day; the hotter the color, the worse the air.
+    A late-summer band of smoke ignites around 2012 and returns almost every year since.
+    The strip at right shows each year's monitoring coverage — sparse until the late 1990s.
+    Switch to the worst <em>hour</em> of each day and the smoke sharpens: a passing smoke front can push
+    one hour far beyond what the daily average suggests — same heat scale, but measured in micrograms of
+    fine particulate per cubic meter rather than AQI.</p>
+    <div class="seg" id="calMode" role="group" aria-label="Calendar cell value">
+      <button data-mode="aqi" class="on" aria-pressed="true">Daily average</button>
+      <button data-mode="peak" aria-pressed="false">Worst hour</button>
+    </div>
+    <div id="heatmap"></div>
+    <div class="legend" id="heatLegend"></div>
+    <p class="mode-note" id="lostCalNote" hidden></p>
+    <p class="mode-note" id="hourlyNote" hidden>Hatched days were monitored daily but have no archived
+    hourly record — Bend's hourly PM2.5 data begins in mid-2004, and the newest AirNow-fed days aren't
+    in the hourly archive yet.</p>
+  </div>
+
+  <div class="card fallback-chart">
+    <h2 id="barsTitle">2 · Counting the smoke days</h2>
+    <p class="take" id="barsTake">Days of unhealthy air (AQI above 100) during fire season, June–October, stacked by
+    how bad each day got. In the first 25 years of the record there are none at all.</p>
+    <div id="bars"></div>
+    <div class="legend" id="barsLegend"></div>
+  </div>
+
+  <div class="card fallback-chart">
+    <h2>3 · The worst day keeps getting worse</h2>
+    <p class="take">The single worst AQI reading of each year. For three decades the annual peak never left
+    the double digits; since 2012 it has repeatedly gone off the standard 500-point index.</p>
+    <div id="peaks"></div>
+  </div>
+
+  <div class="card fallback-chart" id="seasonalCard">
+    <h2>4 · Summer became the bad season</h2>
+    <p class="take">Average AQI by time of year. Bend's air was once worst in winter (wood-stove smoke)
+    and cleanest in July. Drag through the eras — or press play — and watch the shape invert:
+    the winter hump deflates while the late-summer smoke spike erupts.</p>
+    <div class="era-head"><span class="era-name" id="eraLabel"></span><span class="era-days" id="eraDays"></span></div>
+    <div id="season"></div>
+    <div class="era-controls" id="eraControls">
+      <button class="era-play" id="eraPlay" aria-label="Play era-by-era animation">▶</button>
+      <div class="era-scrub">
+        <input type="range" id="eraScrub" min="0" max="4" step="0.01" value="0" aria-label="Era position">
+        <div class="era-ticks" id="eraTicks"></div>
+      </div>
+    </div>
+  </div>
+
+  <details>
+    <summary>Table view — annual summary (all charted values)</summary>
+    <div style="overflow-x:auto"><table id="dataTable"></table></div>
+  </details>
+
+  <footer>
+    Source: U.S. EPA Air Quality System, daily AQI for Deschutes County, OR (site 41-017; downloaded July 2026).
+    AQI &gt; 100 is unhealthy for sensitive groups; &gt; 300 is hazardous. Values above 500 exceed the standard index scale.
+    Monitoring coverage varies — the strip beside the calendar shows the share of each year's days with a reading,
+    and the dashed marker on charts 2 and 3 flags where the intermittent PM10/CO era (1983–1999) gives way to
+    continuous PM2.5 monitoring (1999–2002).
+    Era curves are 15-day smoothed means of all observations. 2026 is a partial year and appears only in the calendars.
+    Peak-hour values are the highest single 1-hour PM2.5 sample each day (AQS hourly sample data, parameters 88101 + 88502);
+    there is no official AQI for a single hour, so that chart shows raw concentration.
+    The certified AQS archive trails the present by a quarter or more, so the most recent months of the daily calendar
+    are filled from AirNow's preliminary real-time feed (county-wide maximum daily AQI); those values may be revised
+    when EPA certifies them, and the peak-hour calendar still ends at the AQS cutoff.
+    <span id="lostFoot"></span>
+  </footer>
+</div>
+<div id="tooltip" role="status"></div>
+<div id="ttLive" class="sr-only" aria-live="polite"></div>
+
+<script src="viz_data.js"></script>
+<script src="scales.js"></script>
+<script src="calendar_layout.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const cssVar = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+const NUM = new Intl.NumberFormat("en-US");
+const CATS = [[50,"Good"],[100,"Moderate"],[150,"Unhealthy for sensitive groups"],[200,"Unhealthy"],[300,"Very unhealthy"],[500,"Hazardous"],[Infinity,"Beyond index"]];
+const catName = a => CATS.find(c => a <= c[0])[1];
+const fmtDate = iso => new Date(iso+"T12:00:00").toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
+const doyDate = (y,doy) => new Date(y,0,doy);
+
+const dailyMap = new Map(DATA.daily.map(d => [d[0]*1000+d[1], d]));
+const YEARS = {min:1983, max:2026};
+
+// ---------- per-year monitoring coverage (drives the calendar margin strip) ----------
+const COVERAGE = (() => {
+  const counts = new Map();
+  let lastDoy = 0; // the partial final year is measured against days elapsed, not 365
+  for (const k of dailyMap.keys()) {
+    const y = Math.floor(k/1000);
+    counts.set(y, (counts.get(y) || 0) + 1);
+    if (y === YEARS.max) lastDoy = Math.max(lastDoy, k%1000);
+  }
+  const m = new Map();
+  for (let y = YEARS.min; y <= YEARS.max; y++) {
+    const days = (y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0)) ? 366 : 365;
+    const denom = y === YEARS.max && lastDoy ? lastDoy : days;
+    m.set(y, { n: counts.get(y) || 0, denom });
+  }
+  return m;
+})();
+const STRIP = { w: 24, gap: 6 }; // coverage strip in the calendar's right margin
+
+// ---------- named-fire windows (fires.json) ----------
+const FIRES = new Map(); // year*1000+doy → display name
+const FIRE_LIST = [];    // raw windows, for chart annotations
+fetch("fires.json").then(r => r.json()).then(list => {
+  FIRE_LIST.push(...list);
+  for (const f of list) {
+    for (let t = new Date(f.start+"T12:00:00"), end = new Date(f.end+"T12:00:00"); t <= end; t.setDate(t.getDate()+1))
+      FIRES.set(t.getFullYear()*1000 + CalendarLayout.doyOf(t), f.name);
+  }
+  renderBars(); renderPeaks(); // these charts annotate named fires once the list is in
+}).catch(() => {}); // fire names are an enhancement; tooltips work without them
+const fireFor = (year, doy) => FIRES.get(year*1000 + doy);
+
+// ---------- tooltip ----------
+const tt = $("tooltip"), ttLive = $("ttLive");
+let liveTimer;
+function showTT(evt, lines) {
+  tt.replaceChildren(...lines.map(([txt, cls]) => {
+    const div = document.createElement("div");
+    div.className = cls; div.textContent = txt; return div;
+  }));
+  tt.style.display = "block";
+  const pad = 14, w = tt.offsetWidth, h = tt.offsetHeight;
+  let x = evt.clientX + pad, y = evt.clientY + pad;
+  if (x + w > innerWidth - 8) x = evt.clientX - w - pad;
+  if (y + h > innerHeight - 8) y = evt.clientY - h - pad;
+  tt.style.left = x + "px"; tt.style.top = y + "px";
+  // mirror to the aria-live region, debounced so screen readers aren't flooded
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => { ttLive.textContent = lines.map(l => l[0]).join(" · "); }, 200);
+}
+const hideTT = () => { tt.style.display = "none"; clearTimeout(liveTimer); };
+// touch: a tap outside any calendar dismisses the tooltip
+document.addEventListener("pointerdown", e => {
+  if (!e.target.closest("#heatmap")) hideTT();
+});
+// the tooltip is position:fixed, so scrolling moves the page under a stationary
+// cursor without firing pointerleave — dismiss on scroll or it freezes open
+addEventListener("scroll", hideTT, { passive: true });
+
+// ---------- KPI tiles ----------
+// Count-up + timeline-dot reveal plays once per session, on first scroll into
+// view; reduced motion (and re-renders, e.g. theme toggles) get the settled state.
+const KPI = { raf: 0, io: null };
+const kpiPlayed = () => sessionStorage.getItem("kpiCounted") === "1";
+
+function aqiTiles() {
+  const pre = DATA.annual.filter(a => a.y <= 2007).reduce((s,a) => s+a.s101, 0);
+  const post = DATA.annual.filter(a => a.y >= 2008).reduce((s,a) => s+a.s101, 0);
+  const worst = DATA.top10[0];
+  const after2011 = DATA.top10.filter(t => +t.date.slice(0,4) > 2011).length;
+  return [
+    { label: "Unhealthy fire-season days, 1983–2007", target: pre, fmt: String, note: "25 years of monitoring" },
+    { label: "Unhealthy fire-season days, 2008–2025", target: post, fmt: String, note: "18 years — all but one since 2012" },
+    { label: "Worst day on record", target: worst.aqi, fmt: v => NUM.format(v), note: "AQI · " + fmtDate(worst.date) + " · " + catName(worst.aqi).toLowerCase() },
+    { label: "Of the 10 worst days ever", target: after2011, fmt: v => v + " of " + DATA.top10.length, note: "occurred after 2011", strip: true },
+  ];
+}
+// lost-day framing (SOB-303): same record, counted as fire-season days a
+// runner or rider couldn't safely train outside (AQI above UNSAFE_AQI)
+function lostTiles() {
+  const pre = DATA.annual.filter(a => a.y <= 2007).reduce((s,a) => s + LOST_BY_YEAR.get(a.y), 0);
+  const post = DATA.annual.filter(a => a.y >= 2008).reduce((s,a) => s + LOST_BY_YEAR.get(a.y), 0);
+  const first = DATA.annual.find(a => a.y >= 2008 && LOST_BY_YEAR.get(a.y) > 0);
+  const worst = DATA.annual.reduce((p,a) => LOST_BY_YEAR.get(a.y) > LOST_BY_YEAR.get(p.y) ? a : p);
+  const streak = lostStreak();
+  const fmtShort = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return [
+    { label: "Lost outdoor days, 1983–2007", target: pre, fmt: String,
+      note: pre === 0 ? "25 fire seasons without one" : "in 25 fire seasons" },
+    { label: "Lost outdoor days, 2008–2025", target: post, fmt: String,
+      note: "Jun–Oct days above AQI " + UNSAFE_AQI + (first ? ", all since " + first.y : "") },
+    { label: "Worst single season", target: LOST_BY_YEAR.get(worst.y), fmt: String,
+      note: "days lost to smoke in " + worst.y },
+    { label: "Longest unbroken stretch", target: streak.n, fmt: String,
+      note: streak.n ? "consecutive days · " + fmtShort(streak.start) + " – " + fmtShort(streak.end) + ", " + streak.end.getFullYear() : "—" },
+  ];
+}
+
+function renderKPIs() {
+  cancelAnimationFrame(KPI.raf);
+  KPI.io?.disconnect();
+  const tiles = VIEW.lost ? lostTiles() : aqiTiles();
+  const settled = kpiPlayed() || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const counters = [], dots = [];
+  $("kpis").replaceChildren(...tiles.map(tile => {
+    const t = document.createElement("div"); t.className = "tile";
+    const label = document.createElement("div"); label.className = "label"; label.textContent = tile.label;
+    // the true value lives in a static sr-only span; the animated span is aria-hidden
+    // so screen readers never hear the intermediate counts
+    const value = document.createElement("div"); value.className = "value";
+    const sr = document.createElement("span"); sr.className = "sr-only"; sr.textContent = tile.fmt(tile.target);
+    const num = document.createElement("span"); num.setAttribute("aria-hidden", "true");
+    num.textContent = tile.fmt(settled ? tile.target : 0);
+    value.append(sr, num);
+    counters.push({ el: num, target: tile.target, fmt: tile.fmt, dotDriven: !!tile.strip });
+    const note = document.createElement("div"); note.className = "note"; note.textContent = tile.note;
+    t.append(label, value, note);
+    if (tile.strip) t.appendChild(buildTop10Strip(dots, settled));
+    return t;
+  }));
+  if (settled) return;
+  KPI.io = new IntersectionObserver(entries => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    KPI.io.disconnect(); KPI.io = null;
+    playKPIs(counters, dots);
+  }, { threshold: 0.3 });
+  KPI.io.observe($("kpis"));
+}
+
+// Mini 1983–2026 timeline for the "10 of 10" tile: one dot per top-10 day,
+// beeswarm-stacked where dates land on the same spot (the 2012 and 2020 Septembers).
+function buildTop10Strip(dots, settled) {
+  const SPAN = { min: YEARS.min, max: YEARS.max + 1 };
+  const posOf = frac => (frac - SPAN.min) / (SPAN.max - SPAN.min) * 100;
+  const strip = document.createElement("div");
+  strip.className = "strip"; strip.setAttribute("aria-hidden", "true");
+  const axis = document.createElement("div"); axis.className = "axis"; strip.appendChild(axis);
+  for (const y of [1990, 2000, 2010, 2020]) {
+    const tick = document.createElement("div"); tick.className = "tick";
+    tick.style.left = posOf(y) + "%"; strip.appendChild(tick);
+  }
+  for (const [year, side] of [[YEARS.min, "left"], [YEARS.max, "right"]]) {
+    const yr = document.createElement("div"); yr.className = "yr";
+    yr.style[side] = "0"; yr.textContent = year; strip.appendChild(yr);
+  }
+  const clusters = [];
+  for (const d of [...DATA.top10].sort((a, b) => a.date < b.date ? -1 : 1)) {
+    const dt = new Date(d.date + "T12:00:00");
+    const x = posOf(dt.getFullYear() + CalendarLayout.doyOf(dt) / 366);
+    let c = clusters.find(c => Math.abs(c.x - x) < 2.5);
+    if (!c) clusters.push(c = { x, n: 0 });
+    const dot = document.createElement("div");
+    dot.className = "dot" + (settled ? " lit" : "");
+    dot.style.left = c.x + "%";
+    dot.style.bottom = (11 + c.n++ * 8) + "px";
+    dot.style.background = HeatScale.aqi(d.aqi);
+    strip.appendChild(dot);
+    dots.push(dot);
+  }
+  return strip;
+}
+
+function playKPIs(counters, dots) {
+  sessionStorage.setItem("kpiCounted", "1");
+  const COUNT_MS = 800, DOT_STEP = 150; // ten dots ≈ 1.5 s
+  const ease = p => 1 - (1 - p) ** 3;   // fast start, slow landing
+  const t0 = performance.now();
+  const step = now => {
+    const el = now - t0;
+    const p = Math.min(1, el / COUNT_MS);
+    const lit = Math.min(dots.length, Math.floor(el / DOT_STEP) + 1);
+    for (let i = 0; i < lit; i++) dots[i].classList.add("lit");
+    for (const c of counters) {
+      const v = c.dotDriven ? Math.min(lit, c.target) : Math.round(c.target * ease(p));
+      c.el.textContent = c.fmt(v);
+    }
+    if (p < 1 || lit < dots.length) KPI.raf = requestAnimationFrame(step);
+  };
+  KPI.raf = requestAnimationFrame(step);
+}
+
+// ---------- merged calendar: daily average ⇄ worst hour, crossfade ----------
+const peakMap = new Map((DATA.dailyPeak||[]).map(d => [d[0]*1000+d[1], d]));
+const fmtHour = h => h === 0 ? "midnight" : h === 12 ? "noon" : h < 12 ? h+" AM" : (h-12)+" PM";
+
+// one merged cell list: every day with a daily AQI and/or an hourly peak
+const CAL = { mode: "aqi", from: "aqi", t: 1, anim: 0, cells: [] };
+{
+  const keys = [...new Set([...dailyMap.keys(), ...peakMap.keys()])].sort((a,b) => a-b);
+  CAL.cells = keys.map(k => {
+    const day = dailyMap.get(k), pk = peakMap.get(k);
+    return { year: Math.floor(k/1000), doy: k%1000,
+             aqi: day ? day[2] : null, peak: pk ? pk[2] : null };
+  });
+}
+
+// what a cell shows in a mode: rgb triple, "hatch" (daily-only day in
+// worst-hour mode), or null (never monitored)
+function cellFace(c, mode) {
+  if (mode === "aqi") return c.aqi != null ? HeatScale.rgbOf("aqi", c.aqi) : null;
+  if (c.peak != null) return HeatScale.rgbOf("peak", c.peak);
+  return c.aqi != null ? "hatch" : null;
+}
+const HATCH_RGB = { dark: [126,122,114], light: [150,147,138] };
+
+function drawCalendar(t) { // t = crossfade progress CAL.from → CAL.mode; omit for a settled render
+  const stat = t == null;
+  if (stat) { t = 1; performance.mark("heatmap:render:start"); }
+  const host = $("heatmap");
+  const width = Math.min(host.clientWidth || 1100, 1120);
+  const L = CalendarLayout.create({ width, yMin: YEARS.min, yMax: YEARS.max,
+    mr: CalendarLayout.DEFAULTS.mr + STRIP.gap + STRIP.w });
+  let cv = host.querySelector("canvas");
+  if (!cv) { cv = document.createElement("canvas"); host.appendChild(cv); }
+  const dpr = devicePixelRatio || 1;
+  // reallocating the backbuffer is expensive — only resize when needed
+  if (cv.width !== Math.round(width*dpr) || cv.height !== Math.round(L.height*dpr)) {
+    cv.width = Math.round(width*dpr); cv.height = Math.round(L.height*dpr);
+    cv.style.width = width+"px"; cv.style.height = L.height+"px";
+  }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,L.height);
+
+  ctx.font = "11px system-ui"; ctx.fillStyle = cssVar("--text-muted");
+  const MONTH_DOY = [1,32,60,91,121,152,182,213,244,274,305,335];
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  MONTH_DOY.forEach((d,i) => ctx.fillText(MONTHS[i], L.cellXY(YEARS.min, d).x, L.height-8));
+  ctx.textAlign = "right";
+  for (let y = YEARS.min; y <= YEARS.max; y++) {
+    if (y % 5 === 0 || y === YEARS.min || y === YEARS.max)
+      ctx.fillText(y, L.ml-8, L.cellXY(y, 1).y + L.cellH-2);
+  }
+  ctx.textAlign = "left";
+  if (stat) performance.mark("heatmap:grid:start");
+
+  // cells are written straight into a pixel buffer and blitted once —
+  // no per-rect rasterization, so a full redraw fits in one 60fps frame
+  const gw = Math.round(L.plotW*dpr), gh = Math.round(L.rows*L.rowH*dpr);
+  let img = cv._img;
+  if (!img || img.width !== gw || img.height !== gh) img = cv._img = ctx.createImageData(gw, gh);
+  const buf = new Uint32Array(img.data.buffer);
+  buf.fill(0);
+  const cw = Math.max(Math.floor(L.cellW*dpr), 1), chh = Math.max(Math.round(L.cellH*dpr), 1);
+
+  const hatchRGB = HATCH_RGB[HeatScale.isDark() ? "dark" : "light"];
+  const fillSolid = (x0, xe, y0, ye, px) => {
+    for (let r = y0; r < ye; r++) buf.fill(px, r*gw + x0, r*gw + xe);
+  };
+  const fillHatch = (x0, xe, y0, ye, alpha) => {
+    // (x + row) stripes stay continuous across neighboring cells
+    const px = HeatScale.packRGBA(hatchRGB[0], hatchRGB[1], hatchRGB[2], alpha);
+    for (let r = y0; r < ye; r++)
+      for (let x = x0; x < xe; x++)
+        if ((x + r) % 6 < 2) buf[r*gw + x] = px;
+  };
+  const solidPack = (rgb, alpha) => HeatScale.packRGBA(rgb[0], rgb[1], rgb[2], alpha);
+  const mixPack = (ra, rb) => { // perceptual: interpolate in OKLab
+    const la = HeatScale.srgbToOklab(ra), lb = HeatScale.srgbToOklab(rb);
+    const m = HeatScale.oklabToSrgb([la[0]+(lb[0]-la[0])*t, la[1]+(lb[1]-la[1])*t, la[2]+(lb[2]-la[2])*t]);
+    return HeatScale.packRGBA(m[0], m[1], m[2], 255);
+  };
+  const aFade = Math.round(255*(1-t)), bFade = Math.round(255*t);
+
+  let cells = 0;
+  for (const c of CAL.cells) {
+    const x0 = Math.round((c.doy-1)*L.dayW*dpr);
+    const y0 = Math.round((c.year-YEARS.min)*L.rowH*dpr);
+    const xe = Math.min(x0+cw, gw), ye = Math.min(y0+chh, gh);
+    const b = cellFace(c, CAL.mode);
+    if (t >= 1) { // settled — draw the target face only
+      // lost view: at/below-threshold days sink to near-invisible so only the
+      // lost outdoor days remain legible (mode is pinned to "aqi" in this view)
+      const alpha = VIEW.lost && !(c.aqi > UNSAFE_AQI) ? LOST_DIM : 255;
+      if (b === "hatch") fillHatch(x0, xe, y0, ye, 210);
+      else if (b) fillSolid(x0, xe, y0, ye, solidPack(b, alpha));
+    } else {
+      const a = cellFace(c, CAL.from);
+      if (a === "hatch" || b === "hatch") {
+        const rgb = a === "hatch" ? b : a;                       // the non-hatch face, if any
+        const rgbAlpha = a === "hatch" ? bFade : aFade;
+        if (rgb && rgb !== "hatch") fillSolid(x0, xe, y0, ye, solidPack(rgb, rgbAlpha));
+        fillHatch(x0, xe, y0, ye, Math.round(210 * (b === "hatch" ? t : 1-t)));
+      }
+      else if (a && b) fillSolid(x0, xe, y0, ye, mixPack(a, b));
+      else if (a) fillSolid(x0, xe, y0, ye, solidPack(a, aFade));
+      else if (b) fillSolid(x0, xe, y0, ye, solidPack(b, bFade));
+    }
+    if (b) cells++;
+  }
+  ctx.putImageData(img, Math.round(L.ml*dpr), Math.round(L.mt*dpr));
+
+  // coverage strip: per-year share of days with a monitored value (see footer)
+  const stripX = width - STRIP.w - CalendarLayout.DEFAULTS.mr;
+  const trackCol = cssVar("--grid"), barCol = cssVar("--text-muted");
+  for (let y = YEARS.min; y <= YEARS.max; y++) {
+    const c = COVERAGE.get(y), ry = L.cellXY(y, 1).y;
+    ctx.fillStyle = trackCol;
+    ctx.fillRect(stripX, ry, STRIP.w, L.cellH);
+    ctx.fillStyle = barCol;
+    ctx.fillRect(stripX, ry, STRIP.w * Math.min(c.n / c.denom, 1), L.cellH);
+  }
+  if (width > 640) {
+    ctx.fillStyle = cssVar("--text-muted");
+    ctx.textAlign = "right";
+    ctx.fillText("% monitored", stripX + STRIP.w, L.height-8);
+    ctx.textAlign = "left";
+  }
+  if (stat) {
+    performance.mark("heatmap:render:end");
+    const mg = performance.measure("heatmap:grid", "heatmap:grid:start", "heatmap:render:end");
+    const m = performance.measure("heatmap:render", "heatmap:render:start", "heatmap:render:end");
+    console.log(`[perf] heatmap (${CAL.mode}): ${cells} cells — grid ${mg.duration.toFixed(1)}ms, total ${m.duration.toFixed(1)}ms (incl. axes/labels)`);
+    HeatScale.legend($("heatLegend"), CAL.mode);
+  }
+
+  const showDay = evt => {
+    const r = cv.getBoundingClientRect();
+    const px = evt.clientX - r.left, py = evt.clientY - r.top;
+    const hit = L.xyToDay(px, py);
+    if (!hit) {
+      const year = Math.floor((py - L.mt) / L.rowH) + YEARS.min;
+      if (px >= stripX && px <= stripX + STRIP.w && year >= YEARS.min && year <= YEARS.max) {
+        const c = COVERAGE.get(year);
+        showTT(evt, [[Math.round(100 * c.n / c.denom) + "% of days monitored", "tt-v"],
+          [c.n + " of " + c.denom + " days" + (year === YEARS.max ? " so far (partial year)" : "") + " · " + year, "tt-l"]]);
+      } else hideTT();
+      return;
+    }
+    const key = hit.year*1000 + hit.doy;
+    const day = dailyMap.get(key), pkd = peakMap.get(key);
+    const dateStr = hit.date.toLocaleDateString("en-US",{year:"numeric",month:"short",day:"numeric"});
+    let lines;
+    if (CAL.mode === "aqi") {
+      if (day) {
+        lines = [["AQI "+NUM.format(day[2]),"tt-v"],
+          [catName(day[2])+" · defining pollutant: "+(DATA.params[day[3]]||"—"),"tt-l"]];
+        if (VIEW.lost && day[2] > UNSAFE_AQI)
+          lines.splice(1, 0, ["a lost outdoor day — above the AQI "+UNSAFE_AQI+" activity threshold","tt-l"]);
+        if (pkd) lines.push(["worst hour: "+NUM.format(pkd[2])+" µg/m³ around "+fmtHour(pkd[3]),"tt-l"]);
+        lines.push([dateStr,"tt-l"]);
+        if (day[4]) lines.push(["preliminary — AirNow feed, not yet in the EPA archive","tt-l"]);
+      } else lines = [["No monitoring data","tt-v"],[dateStr,"tt-l"]];
+    } else {
+      if (pkd) {
+        lines = [["Peak hour "+NUM.format(pkd[2])+" µg/m³","tt-v"],
+          ["around "+fmtHour(pkd[3]),"tt-l"]];
+        if (day) lines.push(["that day's AQI: "+NUM.format(day[2])+" ("+catName(day[2]).toLowerCase()+")","tt-l"]);
+        lines.push([dateStr,"tt-l"]);
+      } else if (day) {
+        lines = [["No hourly record","tt-v"],["hourly data begins mid-2004","tt-l"],
+          ["that day's AQI: "+NUM.format(day[2])+" ("+catName(day[2]).toLowerCase()+")","tt-l"],[dateStr,"tt-l"]];
+      } else lines = [["No monitoring data","tt-v"],[dateStr,"tt-l"]];
+    }
+    const fire = fireFor(hit.year, hit.doy);
+    if (fire) lines.splice(1, 0, ["🔥 " + fire, "tt-f"]);
+    showTT(evt, lines);
+  };
+  cv.onpointermove = showDay;
+  cv.onpointerdown = showDay; // touch: tap shows the tooltip
+  cv.onpointerleave = hideTT;
+}
+
+// ---------- mode toggle + 600ms perceptual crossfade ----------
+const easeInOut = t => t < 0.5 ? 4*t*t*t : 1 - (-2*t + 2)**3 / 2;
+function updateModeUI() {
+  for (const b of $("calMode").querySelectorAll("button")) {
+    const on = b.dataset.mode === CAL.mode;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  }
+  HeatScale.legend($("heatLegend"), CAL.mode);
+  $("hourlyNote").hidden = CAL.mode !== "peak";
+}
+function setMode(mode) {
+  if (mode === CAL.mode) return;
+  cancelAnimationFrame(CAL.anim);
+  CAL.from = CAL.mode; CAL.mode = mode;
+  updateModeUI();
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { CAL.t = 1; drawCalendar(); return; }
+  const t0 = performance.now(), DUR = 600;
+  const step = now => {
+    CAL.t = Math.min(1, (now - t0) / DUR);
+    if (CAL.t < 1) { drawCalendar(easeInOut(CAL.t)); CAL.anim = requestAnimationFrame(step); }
+    else drawCalendar(); // settled
+  };
+  CAL.anim = requestAnimationFrame(step);
+}
+$("calMode").addEventListener("click", e => {
+  const b = e.target.closest("button[data-mode]");
+  if (b) setMode(b.dataset.mode);
+});
+// dev hooks for screenshot rigs: #film=aqi,peak,0.5 freezes a calendar
+// crossfade frame; #era=2.5 freezes a seasonal-morph frame
+addEventListener("load", () => {
+  const film = location.hash.match(/^#film=(\w+),(\w+),([\d.]+)$/);
+  if (film) { CAL.from = film[1]; CAL.mode = film[2]; updateModeUI(); drawCalendar(Math.min(+film[3], 0.9999)); }
+  const era = location.hash.match(/^#era=([\d.]+)$/);
+  if (era && SEASON.render) { SEASON.t = +era[1]; $("eraScrub").value = SEASON.t; SEASON.render(SEASON.t); }
+});
+
+// ---------- lost-outdoor-days framing (SOB-303) ----------
+// One constant governs the whole reframed view: calendar dimming, the bar
+// filter, the stat tiles, and the footnote copy. Above this AQI — the start of
+// the "Unhealthy" range — EPA's Air Quality Guide for Particle Pollution
+// advises everyone, not just sensitive groups, to reduce prolonged or heavy
+// outdoor exertion; that guidance, not a medical claim, is what "unsafe for
+// outdoor exercise" means here. Keep it on an AQI category boundary
+// (100/150/200/300): counts and copy follow it exactly, but the bar chart's
+// stacked segments are quantized to BAR_BANDS and would drift from the
+// totals at an in-between value.
+const UNSAFE_AQI = 150;
+const LOST_DIM = 22;       // alpha (of 255) for at/below-threshold calendar cells
+const VIEW = { lost: location.hash === "#view=lost" };
+
+// fire-season (Jun–Oct) days above the threshold, per charted year — computed
+// straight from the daily record so the constant stays authoritative
+const LOST_BY_YEAR = (() => {
+  const m = new Map(DATA.annual.map(a => [a.y, 0]));
+  for (const [k, d] of dailyMap) {
+    const y = Math.floor(k/1000), doy = k%1000;
+    if (!m.has(y) || d[2] <= UNSAFE_AQI) continue;
+    if (doy < CalendarLayout.doyOf(new Date(y,5,1)) || doy > CalendarLayout.doyOf(new Date(y,9,31))) continue;
+    m.set(y, m.get(y) + 1);
+  }
+  if (UNSAFE_AQI === 150) { // at the default threshold the counts must equal the s151 column
+    const bad = DATA.annual.filter(a => m.get(a.y) !== a.s151).length;
+    console[bad ? "error" : "log"](`[selftest] lost-day counts ${bad ? bad + " year mismatches vs s151" : "match s151 for all " + DATA.annual.length + " years"}`);
+  }
+  return m;
+})();
+
+// longest run of consecutive calendar days above the threshold, any season
+function lostStreak() {
+  const days = [];
+  for (const [k, d] of dailyMap)
+    if (d[2] > UNSAFE_AQI) days.push(doyDate(Math.floor(k/1000), k%1000));
+  days.sort((a, b) => a - b);
+  let best = { n: 0 }, run = 0;
+  for (let i = 0; i < days.length; i++) {
+    run = i && Math.round((days[i] - days[i-1]) / 864e5) === 1 ? run + 1 : 1;
+    if (run > best.n) best = { n: run, start: days[i - run + 1], end: days[i] };
+  }
+  return best;
+}
+
+const BARS_COPY = {
+  aqi: { title: $("barsTitle").textContent, take: $("barsTake").textContent },
+  lost: {
+    title: "2 · Counting the lost outdoor days",
+    take: `Fire-season days unsafe for outdoor exercise — AQI above ${UNSAFE_AQI}, the level at which EPA `
+      + `activity guidance advises everyone to cut back prolonged or heavy exertion outdoors — stacked by `
+      + `how bad each day got. In the first 25 years of the record there are none at all.`,
+  },
+};
+$("lostCalNote").textContent = `Days at or below AQI ${UNSAFE_AQI} are dimmed to near-invisible; what stays lit `
+  + `are the lost outdoor days — air EPA activity guidance calls unsafe for a long run or ride (see footnote).`;
+$("lostFoot").textContent = ` The lost-outdoor-days view counts fire-season (June–October) days with AQI above ${UNSAFE_AQI}. `
+  + `Above that level — the "Unhealthy" range — EPA's Air Quality Guide for Particle Pollution advises that everyone `
+  + `reduce prolonged or heavy outdoor exertion and that sensitive groups avoid it; "unsafe for outdoor exercise" `
+  + `reflects that activity guidance, not an individual medical judgment.`;
+
+function updateViewUI() {
+  for (const b of $("viewSeg").querySelectorAll("button")) {
+    const on = (b.dataset.view === "lost") === VIEW.lost;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on);
+  }
+  // the worst-hour calendar is µg/m³, not AQI — an AQI threshold doesn't apply
+  // there, so the lost view pins the calendar to the daily-average mode
+  $("calMode").hidden = VIEW.lost;
+  if (VIEW.lost && CAL.mode !== "aqi") {
+    cancelAnimationFrame(CAL.anim);
+    CAL.from = CAL.mode = "aqi"; CAL.t = 1;
+    updateModeUI();
+  }
+  $("lostCalNote").hidden = !VIEW.lost;
+  const c = BARS_COPY[VIEW.lost ? "lost" : "aqi"];
+  $("barsTitle").textContent = c.title;
+  $("barsTake").textContent = c.take;
+}
+
+function setView(lost, fromHash) {
+  if (lost === VIEW.lost) { updateViewUI(); return; }
+  VIEW.lost = lost;
+  document.body.classList.toggle("lost-view", lost);
+  if (!fromHash) { // shareable state: the reframed view lives in the URL hash
+    if (lost) location.hash = "#view=lost";
+    else history.pushState(null, "", location.pathname + location.search);
+  }
+  updateViewUI();
+  renderAll();
+  // the scrolly spine tells the AQI story only — while the lost view is on it
+  // defers to the reframable static cards; scrolly.js listens for this event
+  dispatchEvent(new Event("viewchange"));
+}
+$("viewSeg").addEventListener("click", e => {
+  const b = e.target.closest("button[data-view]");
+  if (b) setView(b.dataset.view === "lost");
+});
+addEventListener("hashchange", () => setView(location.hash === "#view=lost", true));
+document.body.classList.toggle("lost-view", VIEW.lost);
+updateViewUI();
+
+// ---------- svg helpers ----------
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(name, attrs, parent) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(e, s) { e.textContent = s; return e; }
+
+// shared annotation for the annual charts: where the intermittent PM10/CO era
+// ends and continuous PM2.5 monitoring begins (see footer)
+function pmMarker(svg, x, y1, y2, labelY, narrow) {
+  el("line", {x1:x, x2:x, y1, y2, stroke:cssVar("--baseline"), "stroke-width":1, "stroke-dasharray":"3,3"}, svg);
+  txt(el("text",{x:x+5, y:labelY, "text-anchor":"start", fill:cssVar("--text-muted"), "font-size":10.5}, svg),
+    narrow ? "continuous PM2.5 begins" : "continuous PM2.5 monitoring begins 1999–2002");
+}
+
+// ---------- 2 · fire-season smoke-day bars, stacked by severity ----------
+const BAR_BANDS = [
+  { min: 101, short: "101–150", cat: "unhealthy for sensitive groups", rep: 125 },
+  { min: 151, short: "151–200", cat: "unhealthy",                      rep: 175 },
+  { min: 201, short: "201–300", cat: "very unhealthy",                 rep: 250 },
+  { min: 301, short: "301+",    cat: "hazardous",                      rep: 400 },
+];
+// fire-season (Jun–Oct) day counts per severity band, derived from the daily
+// record; asserted against DATA.annual.s101 so the stacks can't drift from source
+const BAR_STACKS = (() => {
+  const m = new Map(DATA.annual.map(a => [a.y, [0,0,0,0]]));
+  for (const [k, d] of dailyMap) {
+    const y = Math.floor(k/1000), doy = k%1000, aqi = d[2];
+    const arr = m.get(y);
+    if (!arr || aqi <= 100) continue;
+    if (doy < CalendarLayout.doyOf(new Date(y,5,1)) || doy > CalendarLayout.doyOf(new Date(y,9,31))) continue;
+    arr[aqi <= 150 ? 0 : aqi <= 200 ? 1 : aqi <= 300 ? 2 : 3]++;
+  }
+  let bad = 0;
+  for (const a of DATA.annual) {
+    const s = m.get(a.y).reduce((p,c) => p+c, 0);
+    if (s !== a.s101) { bad++; console.error(`[selftest] ${a.y}: band sum ${s} ≠ s101 ${a.s101}`); }
+  }
+  if (!bad) console.log("[selftest] stacked severity bands sum to s101 for all " + DATA.annual.length + " years");
+  return m;
+})();
+
+function renderBars() {
+  const host = $("bars");
+  // lost view: only the bands above the threshold count, and yearly totals
+  // come from the threshold-exact per-year lost-day tally
+  const lost = VIEW.lost;
+  const visBand = bi => !lost || BAR_BANDS[bi].min > UNSAFE_AQI;
+  const totOf = a => lost ? LOST_BY_YEAR.get(a.y) : a.s101;
+  const width = Math.min(host.clientWidth || 1100, 1120), height = 300;
+  const ml = 34, mr = 8, mt = 40, mb = 26;
+  host.replaceChildren();
+  const svg = el("svg", {width, height, viewBox:`0 0 ${width} ${height}`, role:"img",
+    "aria-label": lost
+      ? `Fire-season days above AQI ${UNSAFE_AQI} per year, 1983 to 2025 — days unsafe for outdoor exercise — stacked by severity band`
+      : "Fire-season days above AQI 100 per year, 1983 to 2025, stacked by severity band"}, host);
+  const years = DATA.annual;
+  const plotW = width-ml-mr, plotH = height-mt-mb;
+  const band = plotW/years.length, barW = Math.min(band*0.7, 24);
+  const ymax = 30, sy = v => mt + plotH*(1 - v/ymax);
+  const colors = BAR_BANDS.map(b => HeatScale.color("aqi", b.rep));
+  for (const g of [0,10,20,30]) {
+    el("line", {x1:ml, x2:width-mr, y1:sy(g), y2:sy(g), stroke:cssVar(g?"--grid":"--baseline"),"stroke-width":1}, svg);
+    txt(el("text",{x:ml-7,y:sy(g)+4,"text-anchor":"end",fill:cssVar("--text-muted"),"font-size":11,style:"font-variant-numeric:tabular-nums"},svg), g);
+  }
+  const iPM = years.findIndex(a => a.y === 1999);
+  if (iPM >= 0) pmMarker(svg, ml + iPM*band, mt-6, sy(0), sy(3.2), width < 640);
+  // stacked segments, bottom-up, 1.5px surface gap, rounded top on the stack
+  years.forEach((a, i) => {
+    const stack = BAR_STACKS.get(a.y);
+    const x = ml + i*band + (band-barW)/2;
+    let cum = 0;
+    const topBand = stack.reduce((p,c,bi) => c > 0 && visBand(bi) ? bi : p, -1);
+    stack.forEach((n, bi) => {
+      if (!n || !visBand(bi)) return;
+      const y0 = sy(cum + n), y1 = sy(cum);
+      if (bi === topBand) {
+        const r = Math.min(3, y1 - y0);
+        el("path", {d:`M${x},${y1} V${y0+r} Q${x},${y0} ${x+r},${y0} H${x+barW-r} Q${x+barW},${y0} ${x+barW},${y0+r} V${y1} Z`,
+          fill: colors[bi], "data-i": i, "data-b": bi}, svg);
+      } else {
+        const gy = y0 + 1.5;
+        el("rect", {x, y: gy, width: barW, height: Math.max(y1-gy, 0.5), fill: colors[bi], "data-i": i, "data-b": bi}, svg);
+      }
+      cum += n;
+    });
+    if (a.y % 5 === 0)
+      txt(el("text",{x:ml+i*band+band/2,y:height-8,"text-anchor":"middle",fill:cssVar("--text-muted"),"font-size":11},svg), a.y);
+  });
+  // selective direct labels: totals on the three biggest years
+  const labeled = new Set();
+  [...years].sort((p,q) => totOf(q)-totOf(p)).slice(0,3).forEach(a => {
+    const i = years.indexOf(a);
+    labeled.add(a.y);
+    txt(el("text",{x:ml+i*band+band/2,y:sy(totOf(a))-5,"text-anchor":"middle",fill:cssVar("--text-primary"),"font-size":11,"font-weight":600},svg), totOf(a));
+  });
+  // named-fire annotation flags (two stagger rows, leader line down to the bar)
+  const fireYears = [...new Map(FIRE_LIST.map(f => [+f.start.slice(0,4)+f.name, f])).values()]
+    .map(f => ({ year: +f.start.slice(0,4), name: f.name }))
+    .filter((f, idx, arr) => arr.findIndex(g => g.year === f.year) === idx)
+    .filter(f => years.some(a => a.y === f.year))
+    .sort((p,q) => p.year - q.year);
+  const rowEnd = [ml, ml]; // rightmost label edge per stagger row
+  fireYears.forEach((f, fi) => {
+    const i = years.findIndex(a => a.y === f.year);
+    const xc = ml + i*band + band/2;
+    const row = fi % 2, yText = row ? 30 : 14;
+    const w = f.name.length * 6.3;
+    let x0 = Math.max(xc - w/2, rowEnd[row] + 12);
+    x0 = Math.min(x0, width - mr - w);
+    rowEnd[row] = x0 + w;
+    txt(el("text",{x:x0, y:yText, "text-anchor":"start", fill:cssVar("--text-secondary"), "font-size":10.5, "font-weight":600}, svg), f.name);
+    const barTop = sy(totOf(years[i])) - (labeled.has(f.year) ? 16 : 4);
+    el("line", {x1:xc, x2:xc, y1:yText+4, y2:barTop, stroke:cssVar("--baseline"), "stroke-width":1}, svg);
+  });
+  // legend
+  $("barsLegend").replaceChildren(...BAR_BANDS.map((b, bi) => {
+    if (!visBand(bi)) return null;
+    const c = document.createElement("span"); c.className = "chip";
+    const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = colors[bi];
+    c.append(sw, document.createTextNode("AQI " + b.short + " " + b.cat));
+    return c;
+  }).filter(Boolean));
+  // hover: full-height hit bands; tooltip resolves the segment under the cursor
+  years.forEach((a, i) => {
+    const stack = BAR_STACKS.get(a.y);
+    const hit = el("rect",{x:ml+i*band,y:mt,width:band,height:plotH,fill:"transparent"},svg);
+    hit.addEventListener("pointermove", evt => {
+      const r = svg.getBoundingClientRect();
+      const v = (sy(0) - (evt.clientY - r.top)) / plotH * ymax; // cursor height in day-counts
+      let bi = -1, cum = 0;
+      for (let b2 = 0; b2 < 4; b2++) {
+        if (!visBand(b2)) continue;
+        if (v >= cum && v < cum + stack[b2]) { bi = b2; break; }
+        cum += stack[b2];
+      }
+      svg.querySelectorAll("[data-i]").forEach(p =>
+        p.style.opacity = (p.dataset.i == i && (bi < 0 || p.dataset.b == bi)) ? 0.75 : 1);
+      const tot = totOf(a), noun = lost ? "lost outdoor day" : "unhealthy day";
+      const bandList = BAR_BANDS.map((b,k) => visBand(k) ? stack[k] + "× " + b.short : null).filter(Boolean).join(" · ");
+      const lines = bi >= 0
+        ? [[stack[bi] + (stack[bi] === 1 ? " day" : " days") + " · AQI " + BAR_BANDS[bi].short, "tt-v"],
+           [BAR_BANDS[bi].cat, "tt-l"],
+           ["Jun–Oct " + a.y + " · " + tot + " " + noun + (tot === 1 ? "" : "s") + " total", "tt-l"]]
+        : [[tot + " " + noun + (tot === 1 ? "" : "s"), "tt-v"],
+           stack.some((n,k) => n && visBand(k)) ? [bandList, "tt-l"]
+             : [lost ? "no lost outdoor days" : "clean fire season", "tt-l"],
+           ["Jun–Oct " + a.y + " · " + a.sobs + " of 153 fire-season days monitored", "tt-l"]];
+      showTT(evt, lines);
+    });
+    hit.addEventListener("pointerleave", () => {
+      svg.querySelectorAll("[data-i]").forEach(p => p.style.opacity = 1); hideTT();
+    });
+  });
+}
+
+// ---------- 3 · annual peak line, framed 0–500 with piercing spikes ----------
+function renderPeaks() {
+  const host = $("peaks");
+  const width = Math.min(host.clientWidth || 1100, 1120), height = 340;
+  const narrow = width < 640;
+  const ml = 44, mr = 34, mt = 8, mb = 28;
+  const beyondH = 92, frameH = height - mt - beyondH - mb;
+  const frameTop = mt + beyondH, frameBottom = frameTop + frameH;
+  host.replaceChildren();
+  const svg = el("svg",{width,height,viewBox:`0 0 ${width} ${height}`,role:"img",
+    "aria-label":"Highest AQI reading of each year, 1983 to 2025, on the official 0 to 500 index scale; 2012 and 2020 exceed it"},host);
+  const years = DATA.annual;
+  const plotW = width-ml-mr;
+  const sx = i => ml + plotW*i/(years.length-1);
+  // 0–500 fills the frame; above 500 the scale compresses into the "beyond" zone
+  const beyondScale = (beyondH - 14) / 599; // record 1,099 just clears the top
+  const sy = v => v <= 500 ? frameBottom - v/500*frameH
+                           : frameTop - (v - 500)*beyondScale;
+  // AQI category bands shaded behind the line (frame interior only)
+  const CAT_BANDS = [[0,50,25],[50,100,75],[100,150,125],[150,200,175],[200,300,250],[300,500,400]];
+  for (const [lo, hi, rep] of CAT_BANDS) {
+    el("rect",{x:ml, y:sy(hi), width:plotW, height:sy(lo)-sy(hi),
+      fill:HeatScale.color("aqi", rep), opacity:0.10},svg);
+  }
+  txt(el("text",{x:ml+6, y:sy(500)+13, "text-anchor":"start", fill:cssVar("--text-muted"),"font-size":10.5},svg),
+    "hazardous 301–500");
+  txt(el("text",{x:ml+6, y:frameTop-7, "text-anchor":"start", fill:cssVar("--text-muted"),"font-size":10.5},svg),
+    "beyond the standard index");
+  // gridlines + y ticks, terminating at 500
+  for (const g of [0,100,200,300,400,500]) {
+    if (g && g < 500) el("line",{x1:ml,x2:width-mr,y1:sy(g),y2:sy(g),stroke:cssVar("--grid"),"stroke-width":1},svg);
+    txt(el("text",{x:ml-7,y:sy(g)+4,"text-anchor":"end",fill:cssVar("--text-muted"),"font-size":11,style:"font-variant-numeric:tabular-nums"},svg), NUM.format(g));
+  }
+  // the frame: the official index. Its top rule is what the spikes pierce.
+  el("rect",{x:ml, y:frameTop, width:plotW, height:frameH, fill:"none",
+    stroke:cssVar("--baseline"), "stroke-width":1},svg);
+  el("line",{x1:ml, x2:width-mr, y1:frameTop, y2:frameTop,
+    stroke:cssVar("--text-muted"), "stroke-width":1.5},svg);
+  const iPM = years.findIndex(a => a.y === 1999);
+  if (iPM >= 0) pmMarker(svg, sx(iPM), frameTop, frameBottom, frameBottom - 8, narrow);
+  years.forEach((a,i) => {
+    if (a.y % (narrow ? 10 : 5) === 0)
+      txt(el("text",{x:sx(i),y:height-8,"text-anchor":"middle",fill:cssVar("--text-muted"),"font-size":11},svg), a.y);
+  });
+  const color = cssVar("--series-1"), surface = cssVar("--surface-1");
+  el("path",{d:years.map((a,i)=>(i?"L":"M")+sx(i).toFixed(1)+","+sy(a.max).toFixed(1)).join(""),
+    fill:"none",stroke:color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+  years.forEach((a,i) => {
+    el("circle",{cx:sx(i),cy:sy(a.max),r:4.5,fill:color,stroke:surface,"stroke-width":2},svg);
+  });
+  // named-fire annotations (from fires.json). Spike years (max > 500) label
+  // beside the peak in the beyond-zone; others above their point, wide screens only.
+  const fireNames = new Map();
+  for (const f of FIRE_LIST) if (!fireNames.has(+f.start.slice(0,4))) fireNames.set(+f.start.slice(0,4), f.name);
+  years.forEach((a,i) => {
+    const name = fireNames.get(a.y);
+    if (!name) return;
+    const px = sx(i), py = sy(a.max);
+    if (a.max > 500) {
+      // piercing spike: label sits beside the peak, pushed inward from the edges
+      const left = px > plotW*0.55 + ml; // annotate on the left of right-half spikes
+      const x = left ? px - 8 : px + 8, anchor = left ? "end" : "start";
+      const y = Math.max(py + 4, mt + 10);
+      txt(el("text",{x, y, "text-anchor":anchor, fill:cssVar("--text-primary"),"font-size":narrow?10.5:11.5,"font-weight":600},svg), name);
+      if (!narrow)
+        txt(el("text",{x, y, dy:13, "text-anchor":anchor, fill:cssVar("--text-secondary"),"font-size":11},svg), "AQI "+NUM.format(a.max));
+    } else if (!narrow) {
+      const anchor = i > years.length-6 ? "end" : "middle";
+      txt(el("text",{x:px, y:py-16, "text-anchor":anchor, fill:cssVar("--text-primary"),"font-size":11.5,"font-weight":600},svg), name);
+      txt(el("text",{x:px, y:py-16, dy:12, "text-anchor":anchor, fill:cssVar("--text-secondary"),"font-size":11},svg), "AQI "+NUM.format(a.max));
+    }
+  });
+  // crosshair + tooltip
+  const cross = el("line",{y1:mt,y2:frameBottom,stroke:cssVar("--baseline"),"stroke-width":1,visibility:"hidden"},svg);
+  const hit = el("rect",{x:ml,y:mt,width:plotW,height:frameBottom-mt,fill:"transparent"},svg);
+  hit.addEventListener("pointermove", evt => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.max(0, Math.min(years.length-1, Math.round((evt.clientX-r.left-ml)/(plotW/(years.length-1)))));
+    const a = years[i];
+    cross.setAttribute("x1", sx(i)); cross.setAttribute("x2", sx(i));
+    cross.setAttribute("visibility","visible");
+    showTT(evt, [["AQI "+NUM.format(a.max),"tt-v"],
+      [catName(a.max)+" · worst day of "+a.y,"tt-l"],[fmtDate(a.maxd),"tt-l"]]);
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility","hidden"); hideTT(); });
+}
+
+// ---------- 4 · seasonal-shape morph (winter hump → summer spike) ----------
+const SEASON = { t: 0, playing: false, anim: 0, render: null };
+
+// element-wise blend of the 15-day-smoothed day-of-year series between eras
+function seasonBlend(t) {
+  const P = DATA.profiles;
+  const k = Math.max(0, Math.min(Math.floor(t), P.length - 2)), f = t - k;
+  if (f <= 0) return P[k].vals;
+  return P[k].vals.map((v, i) => v + (P[k+1].vals[i] - v) * f);
+}
+
+function renderSeason() {
+  const host = $("season");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  host.replaceChildren();
+  const width = Math.min(host.clientWidth || 1100, 1120), height = 260;
+  const ml = 34, mr = 10, mt = 14, mb = 22;
+  const plotW = width-ml-mr, plotH = height-mt-mb;
+  const ymax = 140;
+  const sx = doy => ml + plotW*(doy-1)/364;
+  const sy = v => mt + plotH*(1 - v/ymax);
+  const P = DATA.profiles;
+  const svg = el("svg",{width,height,viewBox:`0 0 ${width} ${height}`,role:"img",
+    "aria-label":"Average AQI by time of year, morphing across five eras from 1983–89 to the 2020s"},host);
+  for (const g of [0,50,100]) {
+    el("line",{x1:ml,x2:width-mr,y1:sy(g),y2:sy(g),stroke:cssVar(g?"--grid":"--baseline"),"stroke-width":1},svg);
+    txt(el("text",{x:ml-6,y:sy(g)+4,"text-anchor":"end",fill:cssVar("--text-muted"),"font-size":10.5,style:"font-variant-numeric:tabular-nums"},svg), g);
+  }
+  const MONTH_DOY = [1,32,60,91,121,152,182,213,244,274,305,335];
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  MONTH_DOY.forEach((d,i) => {
+    if (width > 640 || i % 3 === 0)
+      txt(el("text",{x:sx(d),y:height-6,"text-anchor":i?"middle":"start",fill:cssVar("--text-muted"),"font-size":10.5},svg), MONTHS[i]);
+  });
+  const color = cssVar("--series-1"), surface = cssVar("--surface-1");
+  const lineD = vals => vals.map((v,i) => (i ? "L" : "M") + sx(i+1).toFixed(1) + "," + sy(v).toFixed(1)).join("");
+
+  if (reduce) {
+    // reduced motion: static overlay of all five eras, 2020s highlighted
+    $("eraControls").style.display = "none";
+    $("eraLabel").textContent = "All five eras";
+    $("eraDays").textContent = "2020–26 highlighted";
+    P.forEach((p, pi) => {
+      const last = pi === P.length - 1;
+      el("path",{d:lineD(p.vals), fill:"none", stroke: last ? color : cssVar("--baseline"),
+        "stroke-width": last ? 2.5 : 1.5},svg);
+    });
+    // label each era at its peak (stagger the two winter-peaked early eras)
+    P.forEach((p, pi) => {
+      const last = pi === P.length - 1;
+      let pk = 0; p.vals.forEach((v,i) => { if (v > p.vals[pk]) pk = i; });
+      const x = Math.min(sx(pk+1), width - 12), y = Math.max(sy(p.vals[pk]) - 6 - (pi === 1 ? 12 : 0), 11);
+      txt(el("text",{x, y, "text-anchor":"end", fill: last ? cssVar("--text-primary") : cssVar("--text-muted"),
+        "font-size":10.5, "font-weight": last ? 600 : 400},svg), p.label);
+    });
+    const cross = el("line",{y1:mt,y2:mt+plotH,stroke:cssVar("--baseline"),"stroke-width":1,visibility:"hidden"},svg);
+    const hit = el("rect",{x:ml,y:mt,width:plotW,height:plotH,fill:"transparent"},svg);
+    hit.addEventListener("pointermove", evt => {
+      const r = svg.getBoundingClientRect();
+      const doy = Math.max(1, Math.min(365, Math.round((evt.clientX-r.left-ml)/(plotW/364))+1));
+      cross.setAttribute("x1", sx(doy)); cross.setAttribute("x2", sx(doy));
+      cross.setAttribute("visibility","visible");
+      const dstr = doyDate(2001,doy).toLocaleDateString("en-US",{month:"long",day:"numeric"});
+      showTT(evt, [[dstr,"tt-v"], ...P.map(p => [p.label+": avg "+Math.round(p.vals[doy-1]),"tt-l"])]);
+    });
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility","hidden"); hideTT(); });
+    SEASON.render = null;
+    return;
+  }
+
+  $("eraControls").style.display = "";
+  const area = el("path",{fill:color, opacity:0.1},svg);
+  const line = el("path",{fill:"none", stroke:color, "stroke-width":2, "stroke-linejoin":"round", "stroke-linecap":"round"},svg);
+  const peakDot = el("circle",{r:4.5, fill:color, stroke:surface, "stroke-width":2},svg);
+  const peakLabel = txt(el("text",{fill:cssVar("--text-primary"),"font-size":11,"font-weight":600},svg), "");
+  const cross = el("line",{y1:mt,y2:mt+plotH,stroke:cssVar("--baseline"),"stroke-width":1,visibility:"hidden"},svg);
+  const hit = el("rect",{x:ml,y:mt,width:plotW,height:plotH,fill:"transparent"},svg);
+
+  SEASON.render = t => {
+    const vals = seasonBlend(t);
+    const d = lineD(vals);
+    line.setAttribute("d", d);
+    area.setAttribute("d", d + `L${sx(365).toFixed(1)},${sy(0)}L${sx(1).toFixed(1)},${sy(0)}Z`);
+    let pk = 0; vals.forEach((v,i) => { if (v > vals[pk]) pk = i; });
+    const px = sx(pk+1), py = sy(vals[pk]);
+    peakDot.setAttribute("cx", px); peakDot.setAttribute("cy", py);
+    const left = px > width - 130;
+    peakLabel.setAttribute("x", left ? px - 8 : px + 8);
+    peakLabel.setAttribute("y", Math.max(py - 8, 12));
+    peakLabel.setAttribute("text-anchor", left ? "end" : "start");
+    peakLabel.textContent = doyDate(2001, pk+1).toLocaleDateString("en-US",{month:"short",day:"numeric"})
+      + " · avg " + Math.round(vals[pk]);
+    const era = P[Math.max(0, Math.min(Math.round(t), P.length-1))];
+    $("eraLabel").textContent = era.label;
+    $("eraDays").textContent = NUM.format(era.n) + " monitored days";
+  };
+  SEASON.render(SEASON.t);
+
+  hit.addEventListener("pointermove", evt => {
+    const r = svg.getBoundingClientRect();
+    const doy = Math.max(1, Math.min(365, Math.round((evt.clientX-r.left-ml)/(plotW/364))+1));
+    const vals = seasonBlend(SEASON.t);
+    cross.setAttribute("x1", sx(doy)); cross.setAttribute("x2", sx(doy));
+    cross.setAttribute("visibility","visible");
+    const dstr = doyDate(2001,doy).toLocaleDateString("en-US",{month:"long",day:"numeric"});
+    const era = P[Math.max(0, Math.min(Math.round(SEASON.t), P.length-1))];
+    showTT(evt, [["Average AQI "+Math.round(vals[doy-1]),"tt-v"],["around "+dstr+" · "+era.label,"tt-l"]]);
+  });
+  hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility","hidden"); hideTT(); });
+}
+
+// scrubber + autoplay (~1.2s per era leg, eased)
+function stopEraPlay() {
+  SEASON.playing = false;
+  cancelAnimationFrame(SEASON.anim);
+  $("eraPlay").textContent = "▶";
+}
+function startEraPlay() {
+  if (!SEASON.render) return; // reduced-motion fallback active
+  SEASON.playing = true;
+  $("eraPlay").textContent = "⏸";
+  if (SEASON.t >= 4) SEASON.t = 0;
+  (function playLeg() {
+    const from = SEASON.t, to = Math.min(Math.floor(from + 1e-6) + 1, 4);
+    const dur = 1200 * (to - from), t0 = performance.now();
+    const step = now => {
+      if (!SEASON.playing) return;
+      const p = Math.min(1, (now - t0) / dur);
+      SEASON.t = from + (to - from) * easeInOut(p);
+      $("eraScrub").value = SEASON.t;
+      SEASON.render(SEASON.t);
+      if (p < 1) SEASON.anim = requestAnimationFrame(step);
+      else if (to < 4) SEASON.anim = requestAnimationFrame(() => playLeg());
+      else stopEraPlay();
+    };
+    SEASON.anim = requestAnimationFrame(step);
+  })();
+}
+$("eraPlay").addEventListener("click", () => SEASON.playing ? stopEraPlay() : startEraPlay());
+$("eraScrub").addEventListener("input", e => {
+  stopEraPlay();
+  SEASON.t = +e.target.value;
+  if (SEASON.render) SEASON.render(SEASON.t);
+});
+$("eraScrub").addEventListener("change", e => { // snap to the nearest era on release
+  SEASON.t = Math.round(+e.target.value);
+  e.target.value = SEASON.t;
+  if (SEASON.render) SEASON.render(SEASON.t);
+});
+$("eraTicks").replaceChildren(...DATA.profiles.map(p => {
+  const s = document.createElement("span"); s.textContent = p.label; return s;
+}));
+matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", renderSeason);
+
+// ---------- table view ----------
+function renderTable() {
+  const tbl = $("dataTable");
+  tbl.replaceChildren();
+  const head = ["Year","Days monitored","Fire-season days monitored","Fire-season days AQI > 100","… of which AQI > 150","Highest AQI","Date of highest"];
+  const tr = document.createElement("tr");
+  tr.replaceChildren(...head.map(h => { const th = document.createElement("th"); th.textContent = h; return th; }));
+  tbl.appendChild(tr);
+  for (const a of DATA.annual) {
+    const r = document.createElement("tr");
+    r.replaceChildren(...[a.y, a.obs, a.sobs, a.s101, a.s151, NUM.format(a.max), fmtDate(a.maxd)]
+      .map(v => { const td = document.createElement("td"); td.textContent = v; return td; }));
+    tbl.appendChild(r);
+  }
+}
+
+// ---------- dev sanity: layout round-trip for every monitored day ----------
+// catches off-by-ones at year boundaries and leap days that screenshots won't
+(function layoutSelfTest() {
+  const L = CalendarLayout.create({ width: 1120, yMin: YEARS.min, yMax: YEARS.max,
+    mr: CalendarLayout.DEFAULTS.mr + STRIP.gap + STRIP.w });
+  let bad = 0;
+  for (const k of dailyMap.keys()) {
+    const year = Math.floor(k/1000), doy = k%1000;
+    const p = L.cellXY(year, doy);
+    const hit = L.xyToDay(p.x + L.cellW/2, p.y + L.cellH/2);
+    if (!hit || hit.year !== year || hit.doy !== doy) bad++;
+    const d2 = L.dayToXY(doyDate(year, doy));
+    if (Math.abs(d2.x - p.x) > 1e-6 || d2.y !== p.y) bad++;
+  }
+  if (bad) console.error(`[selftest] ${bad} layout round-trip failures`);
+  else console.log(`[selftest] dayToXY ↔ xyToDay round-trip OK for ${dailyMap.size} days`);
+})();
+
+// ---------- theme + lifecycle ----------
+function renderAll() {
+  cancelAnimationFrame(CAL.anim); CAL.t = 1; stopEraPlay();
+  renderKPIs(); renderTable();
+  // While the scrolly spine is active the four chart cards are display:none —
+  // clientWidth is 0 and a re-render would bake in the 1100px fallback width.
+  // scrolly.js re-invokes renderAll() on teardown to render them for real.
+  if (document.body.classList.contains("scrolly-on")) return;
+  drawCalendar(); renderBars(); renderPeaks(); renderSeason();
+}
+$("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme
+    || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+  renderAll();
+});
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", renderAll);
+let rsz; addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(renderAll, 150); });
+renderAll();
+</script>
+<script src="story_layouts.js"></script>
+<script src="scrolly.js"></script>
+</body>
+</html>
