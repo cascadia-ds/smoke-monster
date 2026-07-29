@@ -92,7 +92,7 @@ const N = CELLS.length;
   const augSep = un.filter(c => month(c) === 7 || month(c) === 8).length;
   const mayYears = new Set(un.filter(c => month(c) === 4).map(c => c.year));
   const preMay = [...mayYears].filter(y => y < 2017).length;
-  const ok = un.length === 183 && win === 163 && augSep === 121 && preMay === 0 && mayYears.size === 8;
+  const ok = un.length === 185 && win === 165 && augSep === 121 && preMay === 0 && mayYears.size === 8;
   console[ok ? "log" : "error"](`[selftest] season-window narration ${ok
     ? `facts hold: ${win}/${un.length} unhealthy days in May–Oct, May smoke only since 2017`
     : `STALE: ${win}/${un.length} in window, ${mayYears.size} May years (${preMay} before 2017) — update STEPS[1]`}`);
@@ -103,7 +103,7 @@ const STEPS = [
   { title: "Four decades of days, one grid",
     body: "Each row is a year, each cell one monitored day in Deschutes County — the hotter the color, the worse the air. For the first twenty-five years, fire season after fire season goes by pale: from 1983 through 2007, not a single unhealthy smoke day." },
   { title: "The smoke has a season",
-    body: "Crop the calendar to May through October and almost nothing is lost: 163 of the record's 183 unhealthy days — nine in ten — fall in this half of the year, and August and September alone hold two-thirds of the full record. The season is also stretching backward: before 2017 there is no unhealthy May day at all; eight of the last ten years have at least one." },
+    body: "Crop the calendar to May through October and almost nothing is lost: 165 of the record's 185 unhealthy days — nine in ten — fall in this half of the year, and August and September alone hold nearly two-thirds of the full record. The season is also stretching backward: before 2017 there is no unhealthy May day at all; eight of the last ten years have at least one." },
   { title: "Then: September 2012",
     body: "The Pole Creek Fire burned for three weeks southwest of Sisters, and the calendar picks up a stripe it never had before. On September 18 the daily index reached 988 — the record's first reading beyond the official chart, nearly double its 500-point ceiling." },
   { title: "The smoke days stack up",
